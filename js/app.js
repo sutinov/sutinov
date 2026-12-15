@@ -481,12 +481,15 @@
     var extra = Math.max(0, r.top / s);
     canvas.style.top = -extra + 'px';
     canvas.style.height = stage.offsetHeight + extra + 'px';
+    var isMobile = window.matchMedia(MOBILE_Q).matches;
     scene.setLayout({
       width: stage.offsetWidth,
       height: stage.offsetHeight,
       extraTop: extra,
       lift: (parseFloat(getComputedStyle(stage).paddingBottom) || 0) / 2,
-      pixelRatio: Math.min(3, Math.max(1.5, window.devicePixelRatio * s))
+      pixelRatio: isMobile
+        ? Math.min(1.5, Math.max(1, (window.devicePixelRatio || 1) * s))
+        : Math.min(3, Math.max(1.5, window.devicePixelRatio * s))
     });
     scene.setViewport(window.innerWidth, window.innerHeight);
     if (state.open) scene.setCamera(framing(BY_KEY[state.open].rect));

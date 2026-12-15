@@ -30,7 +30,14 @@
   var DOWN_DUR = 0.45;
   var TINT_DUR = 0.4;
   var WAVE_DUR = 1.4;
-  var PX = 4; // canvas texture supersampling
+  var PX = window.matchMedia('(max-width: 820px), (max-height: 560px)').matches ? 2 : 4; // canvas texture supersampling
+
+  function yieldToMain() {
+    if ('scheduler' in window && typeof window.scheduler.yield === 'function') {
+      return window.scheduler.yield();
+    }
+    return new Promise(function (r) { setTimeout(r, 0); });
+  }
 
   /* ---------- easing ---------- */
   function bezier(x1, y1, x2, y2) {
@@ -440,6 +447,17 @@
       this.buildBoard();
       for (var z = 0; z < zones.length; z++) this.zones.push(this.buildZone(zones[z]));
       this.frame = this.frame.bind(this);
+      this.onVisibility = function () {
+        if (this.disposed || !this.ready) return;
+        if (document.hidden) {
+          cancelAnimationFrame(this.frameId);
+          this.frameId = 0;
+        } else if (!this.frameId) {
+          this.lastTime = this.now();
+          this.frame();
+        }
+      }.bind(this);
+      document.addEventListener('visibilitychange', this.onVisibility);
       this.prepare(onReady);
     }
 
@@ -485,6 +503,7 @@
     P.dispose = function () {
       this.disposed = true;
       cancelAnimationFrame(this.frameId);
+      document.removeEventListener('visibilitychange', this.onVisibility);
       this.disposables.forEach(function (d) { d.dispose(); });
       this.renderer.dispose();
     };
@@ -613,13 +632,21 @@
       var timeout = new Promise(function (r) { setTimeout(r, 4000); });
       var go = function () {
         if (self.disposed) return;
-        self.painters.forEach(function (p) { p(); });
-        self.zones.forEach(function (z) { z.holo = self.buildHologram(z); });
-        self.t0 = performance.now();
-        self.lastTime = 0;
-        self.ready = true;
-        self.frame();
-        if (onReady) onReady();
+        var i = 0;
+        var step = function () {
+          if (self.disposed) return;
+          if (i < self.painters.length) {
+            self.painters[i++]();
+            yieldToMain().then(step);
+            return;
+          }
+          self.t0 = performance.now();
+          self.lastTime = 0;
+          self.ready = true;
+          self.frame();
+          if (onReady) onReady();
+        };
+        step();
       };
       Promise.race([fonts, timeout]).then(go, go);
     };
@@ -635,6 +662,7 @@
         else z.height.go(z.rest, t, this.reduced ? 0 : DOWN_DUR, soft);
         z.tint.go(up ? 1 : 0, t, this.reduced ? 0 : TINT_DUR, ease);
         var holo = z.meta.key === this.hover && !this.active;
+        if (holo && !z.holo) z.holo = this.buildHologram(z);
         if (holo !== z.holoOn) { z.holoOn = holo; z.holoSince = t; }
       }
     };
