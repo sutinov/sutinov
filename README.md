@@ -4,6 +4,9 @@ An interactive 3D blueprint website CV built with modern WebGL / Three.js, CSS a
 
 Inspired by [Ilian Futekov's Blueprint CV](https://futekov3216.github.io/Ilian-Futekov-Bio/).
 
+The site is built in nextjs.
+https://www.sutinov.site
+
 ---
 
 ## Features
